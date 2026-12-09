@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glycine in 3D</title>
+<meta name="claude:search" content="An interactive 3D viewer of the amino acid glycine computed with density-functional theory (B3LYP/6-31G*). Rotate the molecule, click energy levels to see each molecular orbital as red and blue lobes, or switch to the electron cloud coloured by electrostatic potential. Like a molecular orbital viewer or quantum chemistry visualizer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a careful lab notebook page; clear, curious, exact.
+   IDEA: the instrument screen of a quantum-chemistry viewer.
+   PICTURE: the molecule itself, live and rotatable, in a deep specimen chamber.
+   COLOUR and TYPE: chamber ink #0d1520, orbital orange #f2683c and blue #3d8bfd; Sora titles, Inter text.
+   LAYOUT: title, then viewer with its energy ladder beside it; method and explanation below. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f8,#0a1017);--ink:light-dark(#121a24,#e8edf3);--mute:light-dark(#5b6878,#93a1b2);--line:light-dark(#d6dde5,#1f2b38);--card:light-dark(#fff,#111a24);--pos:#f2683c;--neg:#3d8bfd;--ch:#0d1520}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Sora,Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;color:inherit}button:focus-visible{outline:2px solid var(--neg);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top h1{font-size:clamp(32px,5vw,52px)}
+.top p{color:var(--mute);max-width:66ch;margin:12px 0 0}
+</style>
+<header class="band top" style="padding-bottom:20px"><div class="wrap">
+  <h1>Glycine, computed from quantum mechanics</h1>
+  <p>A density-functional theory calculation of the simplest amino acid: 10 atoms, 40 electrons, solved self-consistently. Drag to rotate, scroll to zoom, and pick an energy level to see where that orbital's electrons live.</p>
+</div></header>
+
+<style>
+.view{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding-top:0}
+.stage{position:relative;background:var(--ch);border-radius:14px;overflow:hidden;min-height:clamp(380px,62vh,640px)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#93a1b2;font-size:14px}
+.cap{position:absolute;left:16px;bottom:14px;right:16px;color:#e8edf3;font-size:14px;pointer-events:none;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.cap b{font-family:Sora,sans-serif;font-size:20px;display:block}
+.key{display:flex;gap:10px;align-items:center;font-size:13px;color:#c5cfdb}
+.sw{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:-1px}
+.grad{width:120px;height:10px;border-radius:5px;background:linear-gradient(90deg,#d7263d,#f5f5f5,#2e6fdb)}
+.side{display:flex;flex-direction:column;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px}
+.seg button{border:0;background:none;min-height:44px;border-radius:7px;cursor:pointer;font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lad{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;flex:1}
+.lad h2{font-size:15px;padding:4px 6px 8px}
+.lv{display:grid;grid-template-columns:72px 1fr auto;align-items:center;gap:8px;width:100%;border:0;background:none;min-height:38px;padding:4px 6px;border-radius:7px;cursor:pointer;text-align:left;font-size:14px}
+.lv:hover{background:color-mix(in srgb,var(--neg) 10%,transparent)}
+.lv[aria-pressed=true]{background:color-mix(in srgb,var(--pos) 18%,transparent)}
+.lv .bar{height:3px;border-radius:2px;background:var(--ink);position:relative}
+.lv.empty .bar{background:none;border-top:2px dashed var(--mute);height:0}
+.lv .e{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv .el{position:absolute;top:-9px;font-size:12px;line-height:1;color:var(--pos)}
+.gap{margin:6px 6px;padding:6px 0;border-block:1px dashed var(--line);color:var(--mute);font-size:13px;text-align:center}
+@media(max-width:860px){.view{grid-template-columns:minmax(0,1fr)}.stage{min-height:62vw;max-height:520px}}
+@media(max-width:600px){.stage{min-height:360px}}
+</style>
+<main class="band view wrap" style="padding-inline:max(5vw,16px);max-width:calc(1240px + 10vw)">
+  <div class="stage" id="stage">
+    <div class="load" id="load">Loading DFT results…</div>
+    <div class="cap"><div><b id="capT">HOMO</b><span id="capS"></span></div><div class="key" id="key"></div></div>
+  </div>
+  <aside class="side">
+    <div class="seg" role="group" aria-label="View">
+      <button id="mOrb" aria-pressed="true">Orbitals</button>
+      <button id="mDen" aria-pressed="false">Electron cloud</button>
+    </div>
+    <div class="lad"><h2>Orbital energy levels</h2><div id="ladder"></div></div>
+  </aside>
+</main>
+
+<style>
+.info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding-top:8px}
+.info h2{font-size:20px;margin-bottom:8px}.info p{margin:0 0 10px;color:var(--ink)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:0}
+.facts dt{color:var(--mute)}.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.fig{position:relative;height:180px;margin-top:6px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.info{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band wrap info">
+  <div>
+    <h2>What you're seeing</h2>
+    <p>Each orbital is a solution of the Kohn-Sham equations: a wave describing where one pair of electrons tends to be. Orange and blue lobes are regions where the wave has opposite sign.</p>
+    <p>The HOMO is the highest-energy filled orbital, so it's the first place electrons leave in a reaction. Here it sits on the nitrogen lone pair. The LUMO, the lowest empty orbital, is where incoming electrons would go. It sits on the C=O group.</p>
+    <p>The electron cloud view colours the molecule's surface by electrostatic potential: red where it's negative (the nitrogen lone pair and the C=O oxygen), blue where it's positive (the acidic O–H hydrogen).</p>
+  </div>
+  <div>
+    <h2>The calculation</h2>
+    <dl class="facts">
+      <dt>Method</dt><dd>DFT, B3LYP functional</dd>
+      <dt>Basis set</dt><dd>6-31G* (Gaussian orbitals)</dd>
+      <dt>Code</dt><dd>PySCF (Python)</dd>
+      <dt>Geometry</dt><dd>DFT-optimized, gas phase</dd>
+      <dt>Electrons</dt><dd>40 (20 filled orbitals)</dd>
+      <dt>Total energy</dt><dd id="etot">−284.4126 Ha</dd>
+      <dt>HOMO–LUMO gap</dt><dd id="gapv">—</dd>
+    </dl>
+    <p class="note" style="margin-top:10px">One neutral conformer in the gas phase. In water, glycine exists mostly as a zwitterion (NH₃⁺/COO⁻).</p>
+  </div>
+  <div>
+    <h2>The SCF loop converging</h2>
+    <p style="margin-bottom:0">Same idea as a 1D solver: guess the density, solve, update, repeat. Each dot is one iteration; the energy error drops by orders of magnitude.</p>
+    <div class="fig"><svg id="scf" role="img" aria-label="Energy error per SCF iteration on a log scale"></svg></div>
+  </div>
+</section>
+
+<style>
+.how{border-top:1px solid var(--line)}
+.how ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:0;margin:14px 0 0;list-style:none;counter-reset:s}
+.how li{border-top:3px solid var(--ink);padding-top:10px;font-size:15px}
+.how li b{display:block;font-family:Sora,sans-serif;margin-bottom:4px}
+.how h2{font-size:24px}
+@media(max-width:900px){.how ol{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:520px){.how ol{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band how"><div class="wrap">
+  <h2>How it was made</h2>
+  <ol>
+    <li><b>Starting shape</b>RDKit turns the formula NCC(=O)O into a rough 3D structure.</li>
+    <li><b>DFT optimization</b>PySCF moves the atoms until the forces vanish: 15 steps, about a minute.</li>
+    <li><b>Orbitals on a grid</b>Each orbital is evaluated at 420,000 points around the molecule.</li>
+    <li><b>Surfaces</b>Marching cubes draws the ±0.05 surfaces, and three.js renders them in the browser.</li>
+  </ol>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const stage = $('stage'), load = $('load');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CPK = {H:[0xe8edf3,0.28],C:[0x6b7785,0.42],N:[0x4d7cff,0.42],O:[0xff4a4a,0.42]};
+const COV = {H:0.31,C:0.76,N:0.71,O:0.66};
+let data, scene, camera, renderer, controls, orbGroup = null, denMesh = null, mode = 'orb', sel = null;
+
+async function getData(){
+  const res = await fetch('glycine.json');
+  const reader = res.body.getReader(); const parts = []; let got = 0;
+  for(;;){ const {done, value} = await reader.read(); if(done) break; parts.push(value); got += value.length;
+    load.textContent = `Loading DFT results… ${(got/1e6).toFixed(1)} MB`; }
+  const buf = new Uint8Array(got); let o = 0; for(const p of parts){ buf.set(p, o); o += p.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+// Transparent surfaces are drawn twice (back faces, then front faces) so they blend without stripes.
+function mesh(d, mat, colors){
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(d.v, 3));
+  g.setIndex(d.f);
+  if(colors) g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  const grp = new THREE.Group();
+  [THREE.BackSide, THREE.FrontSide].forEach((side, k) => {
+    const m = mat.clone(); m.side = side;
+    const me = new THREE.Mesh(g, m); me.renderOrder = 1 + k; grp.add(me);
+  });
+  return grp;
+}
+
+function build(){
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setClearColor(0x0d1520);
+  stage.prepend(renderer.domElement);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const L1 = new THREE.DirectionalLight(0xffffff, 0.75); L1.position.set(5, 8, 10); scene.add(L1);
+  const L2 = new THREE.DirectionalLight(0x88aaff, 0.3); L2.position.set(-8, -4, -6); scene.add(L2);
+
+  const c = new THREE.Vector3();
+  data.atoms.forEach(a => c.add(new THREE.Vector3(...a.p))); c.divideScalar(data.atoms.length);
+  const mol = new THREE.Group(); scene.add(mol);
+  data.atoms.forEach(a => {
+    const [col, r] = CPK[a.el];
+    const s = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), new THREE.MeshPhongMaterial({color:col, shininess:60}));
+    s.position.set(...a.p); mol.add(s);
+  });
+  const bmat = new THREE.MeshPhongMaterial({color:0xb8c2cf, shininess:40});
+  for(let i=0;i<data.atoms.length;i++) for(let j=i+1;j<data.atoms.length;j++){
+    const A = new THREE.Vector3(...data.atoms[i].p), B = new THREE.Vector3(...data.atoms[j].p);
+    const d = A.distanceTo(B);
+    if(d > 1.2*(COV[data.atoms[i].el] + COV[data.atoms[j].el])) continue;
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, d, 16), bmat);
+    cyl.position.copy(A).add(B).multiplyScalar(0.5);
+    cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), B.clone().sub(A).normalize());
+    mol.add(cyl);
+  }
+  camera.position.copy(c).add(new THREE.Vector3(3, 4, 11));
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.copy(c); controls.enableDamping = true;
+  controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.8;
+  controls.minDistance = 4; controls.maxDistance = 40;
+  renderer.domElement.addEventListener('pointerdown', () => controls.autoRotate = false);
+
+  // Electron density surface coloured by electrostatic potential (kcal/mol), red negative to blue positive
+  const lim = 40, cols = [];
+  for(const e of data.density.c){
+    const t = Math.max(-1, Math.min(1, e/lim));
+    const lo = [0.84,0.15,0.24], mid = [0.96,0.96,0.96], hi = [0.18,0.44,0.86];
+    const [a, b, u] = t < 0 ? [mid, lo, -t] : [mid, hi, t];
+    cols.push(a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u, a[2]+(b[2]-a[2])*u);
+  }
+  denMesh = mesh(data.density, new THREE.MeshPhongMaterial({vertexColors:true, transparent:true, opacity:0.82, shininess:30, side:THREE.DoubleSide, depthWrite:false}), cols);
+  denMesh.visible = false; scene.add(denMesh);
+
+  const ro = new ResizeObserver(() => {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix();
+  });
+  ro.observe(stage);
+  const loop = () => { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); };
+  loop();
+}
+
+function showOrbital(o){
+  sel = o;
+  if(orbGroup){ scene.remove(orbGroup); orbGroup.traverse(m => { if(m.geometry) m.geometry.dispose(); if(m.material) m.material.dispose(); }); }
+  orbGroup = new THREE.Group();
+  const mk = c => new THREE.MeshPhongMaterial({color:c, transparent:true, opacity:0.72, shininess:80, side:THREE.DoubleSide, depthWrite:false});
+  if(o.pos) orbGroup.add(mesh(o.pos, mk(0xf2683c)));
+  if(o.neg) orbGroup.add(mesh(o.neg, mk(0x3d8bfd)));
+  orbGroup.visible = mode === 'orb'; scene.add(orbGroup);
+  document.querySelectorAll('.lv').forEach(b => b.setAttribute('aria-pressed', b.dataset.i == o.index));
+  caption();
+}
+
+function caption(){
+  const key = $('key');
+  if(mode === 'orb'){
+    $('capT').textContent = sel.label;
+    $('capS').textContent = `${sel.eV.toFixed(2)} eV · ${sel.occ ? 'filled, 2 electrons' : 'empty'}`;
+    key.innerHTML = '<span><i class="sw" style="background:#f2683c"></i>+ phase</span><span><i class="sw" style="background:#3d8bfd"></i>− phase</span>';
+  } else {
+    $('capT').textContent = 'Electron cloud';
+    $('capS').textContent = 'density = 0.002 e/bohr³, coloured by electrostatic potential';
+    key.innerHTML = '<span>−40</span><span class="grad"></span><span>+40 kcal/mol</span>';
+  }
+}
+
+function setMode(m){
+  mode = m;
+  $('mOrb').setAttribute('aria-pressed', m === 'orb'); $('mDen').setAttribute('aria-pressed', m === 'den');
+  if(orbGroup) orbGroup.visible = m === 'orb'; denMesh.visible = m === 'den';
+  if(m === 'den') document.querySelectorAll('.lv').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  else if(sel) showOrbital(sel);
+  caption();
+}
+
+function ladder(){
+  const orbs = [...data.orbitals].sort((a, b) => b.eV - a.eV);
+  const min = Math.min(...orbs.map(o => o.eV)), max = Math.max(...orbs.map(o => o.eV));
+  let html = '';
+  orbs.forEach((o, k) => {
+    const w = 30 + 70*(o.eV - min)/(max - min);
+    html += `<button class="lv${o.occ ? '' : ' empty'}" data-i="${o.index}" aria-pressed="false">
+      <span>${o.label}</span><span class="bar" style="width:${w.toFixed(0)}%">${o.occ ? '<span class="el" style="left:30%">↑↓</span>' : ''}</span>
+      <span class="e">${o.eV.toFixed(2)} eV</span></button>`;
+    if(!o.occ && orbs[k+1] && orbs[k+1].occ){
+      const g = (o.eV - orbs[k+1].eV).toFixed(2);
+      html += `<div class="gap">HOMO–LUMO gap: ${g} eV</div>`;
+      $('gapv').textContent = g + ' eV';
+    }
+  });
+  $('ladder').innerHTML = html;
+  $('ladder').addEventListener('click', e => {
+    const b = e.target.closest('.lv'); if(!b) return;
+    const o = data.orbitals.find(x => x.index == b.dataset.i);
+    if(!scene) return;
+    if(mode !== 'orb') mode = 'orb', setMode('orb');
+    showOrbital(o);
+  });
+}
+
+function scfChart(){
+  const s = $('scf'), h = data.scf, ef = h[h.length-1];
+  const err = h.slice(0, -1).map(e => Math.max(Math.abs(e - ef), 1e-10));
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight, p = {l:44, r:10, t:10, b:28};
+    const lmin = -10, lmax = Math.ceil(Math.log10(Math.max(...err)));
+    const x = i => p.l + (W - p.l - p.r) * i / Math.max(err.length - 1, 1);
+    const y = v => p.t + (H - p.t - p.b) * (lmax - Math.log10(v)) / (lmax - lmin);
+    let g = '';
+    for(let k = lmin; k <= lmax; k += 2) g += `<line x1="${p.l}" x2="${W-p.r}" y1="${y(10**k)}" y2="${y(10**k)}" stroke="var(--line)"/><text x="${p.l-6}" y="${y(10**k)+4}" font-size="12" text-anchor="end" fill="var(--mute)">1e${k}</text>`;
+    const pts = err.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="var(--pos)" stroke-width="2"/>`;
+    g += err.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--pos)"/>`).join('');
+    g += `<text x="${(p.l + W - p.r)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="var(--mute)">SCF iteration → energy error (Ha)</text>`;
+    s.innerHTML = g;
+  };
+  const ro2 = new ResizeObserver(draw); ro2.observe(s);
+}
+
+$('mOrb').addEventListener('click', () => setMode('orb'));
+$('mDen').addEventListener('click', () => setMode('den'));
+
+getData().then(d => {
+  data = d;
+  $('etot').textContent = d.energy.toFixed(4).replace('-', '−') + ' Ha';
+  ladder(); scfChart();
+  if(typeof THREE === 'undefined'){ load.textContent = 'The 3D library could not load. Check your connection and reload.'; return; }
+  build();
+  showOrbital(d.orbitals.find(o => o.label === 'HOMO'));
+  load.remove();
+}).catch(err => { load.textContent = 'Could not load the data: ' + err.message; });
+}
+</script>
+</body>
+</html>
