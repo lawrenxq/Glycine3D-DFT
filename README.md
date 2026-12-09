@@ -10,14 +10,10 @@ An interactive 3D viewer for a real density-functional theory (DFT) calculation 
 
 ## Run it
 
-```bash
 pip install pyscf geometric rdkit scikit-image
-python compute.py    # about 1 minute
-python meshes.py     # writes glycine.json
-python -m http.server   # then open http://localhost:8000
-```
-
-To host it free, turn on **GitHub Pages** in the repo settings (Settings → Pages → deploy from the main branch).
+python compute.py    
+python meshes.py     
+python -m http.server 
 
 ## Results
 
@@ -29,4 +25,3 @@ To host it free, turn on **GitHub Pages** in the repo settings (Settings → Pag
 | HOMO–LUMO gap | 6.82 eV |
 | SCF iterations | 11 |
 
-These results are for one neutral conformer in the gas phase. In water, glycine is mostly a zwitterion.
