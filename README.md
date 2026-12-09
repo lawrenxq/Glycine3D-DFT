@@ -1,7 +1,8 @@
-# Glycine in 3D: DFT orbitals in the browser
+# Glycine in 3D: a beginner project for learning DFT with Python
 
-An interactive 3D viewer for a real density-functional theory (DFT) calculation on glycine, the simplest amino acid. Rotate the molecule, click an energy level to see that molecular orbital, or switch to the electron cloud colored by electrostatic potential.
+This is a beginner project I made to learn density-functional theory (DFT), the method scientists use to calculate where electrons are in molecules and materials, and to practice scientific Python.
 
+It runs a real calculation on glycine, the simplest amino acid, and shows the results as an interactive 3D model in the browser.
 ## Pipeline
 
 1. **`compute.py`**: builds a starting geometry from SMILES with RDKit, optimizes it with DFT (B3LYP/6-31G*) in PySCF, and saves the orbitals.
